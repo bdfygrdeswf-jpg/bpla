@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Справочник БПЛА</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12161a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#12161a; --panel:#1b2127; --panel2:#222a32; --line:#2e3841;
+    --text:#e8ecef; --dim:#9aa7b1; --accent:#b7c46a; --accent2:#e0a94f; --chip:#28323b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg); color:var(--text); font-family:"PT Sans",Arial,sans-serif; font-size:16px; line-height:1.45}
+  .wrap{max-width:960px; margin:0 auto; padding:0 14px 48px}
+
+  header{padding:22px 0 12px; border-bottom:1px solid var(--line); margin-bottom:14px}
+  header h1{font-size:26px; letter-spacing:.4px}
+  header h1 span{color:var(--accent)}
+  header p{color:var(--dim); font-size:14px; margin-top:4px}
+
+  .toolbar{position:sticky; top:0; z-index:5; background:linear-gradient(var(--bg) 82%, transparent); padding:10px 0 8px}
+  .search{width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); font-size:16px; outline:none}
+  .search:focus{border-color:var(--accent)}
+  .chips{display:flex; gap:8px; margin-top:9px; overflow-x:auto; padding-bottom:2px}
+  .chip{white-space:nowrap; padding:7px 13px; border-radius:20px; border:1px solid var(--line);
+    background:var(--chip); color:var(--dim); font-size:14px; cursor:pointer; transition:.18s}
+  .chip:hover{color:var(--text); border-color:#3d4a55}
+  .chip.on{background:var(--accent); color:#1c2410; border-color:var(--accent); font-weight:700}
+
+  .count{color:var(--dim); font-size:13px; margin:10px 2px 6px}
+
+  .grid{display:grid; grid-template-columns:1fr; gap:12px}
+  @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+  @media(min-width:960px){.grid{grid-template-columns:1fr 1fr 1fr}}
+
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden;
+    cursor:pointer; transition:transform .18s, border-color .18s}
+  .card:hover{transform:translateY(-2px); border-color:#46545f}
+  .pic{aspect-ratio:16/9; background:linear-gradient(160deg,#232b33,#171c21); display:flex;
+    align-items:center; justify-content:center; position:relative}
+  .pic img{width:100%; height:100%; object-fit:cover; display:block}
+  .pic svg{width:62%; max-height:80%; opacity:.85}
+  .badge{position:absolute; top:8px; left:8px; font-size:12px; padding:3px 9px; border-radius:12px;
+    background:rgba(18,22,26,.75); color:var(--accent2); border:1px solid #3a4149}
+  .cbody{padding:11px 13px 13px}
+  .cbody h2{font-size:17px; margin-bottom:3px}
+  .row{display:flex; justify-content:space-between; gap:10px; padding:4px 0; border-top:1px dashed #2c363f; font-size:14px}
+  .row:first-of-type{border-top:none; margin-top:6px}
+  .row .k{color:var(--dim)}
+  .row .v{text-align:right}
+  .more{display:none; margin-top:8px}
+  .card.open .more{display:block}
+  .desc{color:var(--dim); font-size:14px; margin-bottom:6px}
+  .hint{color:var(--accent); font-size:12px; margin-top:8px}
+  .card.open .hint .t1{display:none}
+  .card.open .hint .t2{display:inline}
+
+  .empty{text-align:center; color:var(--dim); padding:40px 10px; display:none}
+  footer{margin-top:34px; color:var(--dim); font-size:13px; border-top:1px solid var(--line); padding-top:14px}
+  footer b{color:var(--text)}
+
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Справочник <span>БПЛА</span></h1>
+  <p>Беспилотные летательные аппараты — характеристики из открытых источников</p>
+</header>
+
+<div class="toolbar">
+  <input id="q" class="search" type="search" placeholder="Поиск по названию или характеристике…" autocomplete="off">
+  <div class="chips" id="chips"></div>
+</div>
+
+<div class="count" id="count"></div>
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty">Ничего не найдено — попробуйте другой запрос</div>
+
+<footer>
+  <b>Как обновить данные:</b> откройте файл <b>index.html</b>, найдите блок <b>DATA</b> в начале скрипта и добавьте свой аппарат по образцу. Чтобы подставить своё фото, загрузите картинку в репозиторий рядом с файлом и укажите в поле img имя файла, например <b>img:"orlan10.jpg"</b>.<br>
+  Характеристики указаны приблизительно, по открытым источникам, и могут отличаться от реальных.
+</footer>
+
+</div>
+
+<script>
+const DATA = [
+ {name:"Орлан-10", cls:"Разведывательный", cat:"recon", desc:"Многоцелевой разведывательный комплекс. Ведёт фото-, видеосъёмку и корректирует огонь.",
+  specs:{"Размах крыла":"3,1 м","Взлётная масса":"до 18 кг","Дальность":"до 120 км","Потолок":"до 5000 м","Скорость":"до 150 км/ч","Продолжительность":"до 16 ч"}},
+ {name:"Ланцет-3", cls:"Камикадзе", cat:"kamikaze", desc:"Барражирующий боеприпас с оптическим наведением. Поражает цели пикированием.",
+  specs:{"Размах":"≈1,6 м","Масса":"≈12 кг","Боевая часть":"≈3 кг","Дальность":"≈40–70 км","Скорость":"до 110 км/ч","Время в воздухе":"до 40 мин"}},
+ {name:"Герань-2 (Shahed-136)", cls:"Ударный", cat:"strike", desc:"Барражирующий боеприпас большой дальности, запускается с катапульты.",
+  specs:{"Размах":"2,5 м","Масса":"≈200 кг","Боевая часть":"≈50 кг","Дальность":"1000+ км (оценка)","Скорость":"≈185 км/ч","Двигатель":"поршневой, толкающий винт"}},
+ {name:"Bayraktar TB2", cls:"Ударный", cat:"strike", desc:"Средневысотный БПЛА большой продолжительности, несёт управляемые боеприпасы.",
+  specs:{"Размах":"12 м","Взлётная масса":"700 кг","Полезная нагрузка":"до 150 кг","Потолок":"8200 м","Скорость":"крейсерская 130 км/ч","Продолжительность":"до 27 ч"}},
+ {name:"Элерон-3", cls:"Разведывательный", cat:"recon", desc:"Компактный разведывательный комплекс ближней зоны, запуск с руки.",
+  specs:{"Размах":"1,45 м","Взлётная масса":"5,3 кг","Дальность":"до 25 км","Потолок":"до 4500 м","Продолжительность":"до 2 ч","Старт":"с руки"}},
+ {name:"FPV-квадрокоптер", cls:"FPV", cat:"fpv", desc:"Сборный гоночный дрон с боевой частью и камерой первого лица. Управляется оператором по видеолинии.",
+  specs:{"Взлётная масса":"0,5–2 кг","Боевая часть":"0,5–3 кг","Дальность":"5–20 км","Скорость":"до 120 км/ч","Время полёта":"5–15 мин","Видеолиния":"аналог/цифра"}},
+];
+
+const CATS = [
+ {id:"all", name:"Все"},
+ {id:"recon", name:"Разведывательные"},
+ {id:"strike", name:"Ударные"},
+ {id:"kamikaze", name:"Камикадзе"},
+ {id:"fpv", name:"FPV"},
+];
+
+const SIL = {
+ recon:'<svg viewBox="0 0 200 80" fill="none"><path d="M30 46 Q70 30 130 34 L170 42 Q175 45 168 48 L120 52 Q60 54 30 46Z" fill="#b7c46a"/><rect x="150" y="28" width="26" height="4" rx="2" fill="#b7c46a"/><circle cx="176" cy="30" r="9" stroke="#b7c46a" stroke-width="3"/><line x1="60" y1="47" x2="150" y2="30" stroke="#b7c46a" stroke-width="3"/><line x1="60" y1="47" x2="150" y2="56" stroke="#b7c46a" stroke-width="3"/><circle cx="100" cy="42" r="2.5" fill="#12161a"/></svg>',
+ strike:'<svg viewBox="0 0 200 80" fill="none"><path d="M20 44 Q60 24 110 30 L165 40 L172 46 L110 50 Q55 52 20 44Z" fill="#e0a94f"/><line x1="70" y1="46" x2="140" y2="24" stroke="#e0a94f" stroke-width="3"/><line x1="70" y1="46" x2="140" y2="58" stroke="#e0a94f" stroke-width="3"/><circle cx="174" cy="37" r="8" stroke="#e0a94f" stroke-width="3"/></svg>',
+ kamikaze:'<svg viewBox="0 0 200 80" fill="none"><path d="M100 12 L128 48 L100 68 L72 48 Z" fill="#e0764f"/><path d="M40 44 L100 34 L160 44 L100 52 Z" fill="#e0764f" opacity=".7"/><circle cx="100" cy="52" r="3" fill="#12161a"/></svg>',
+ fpv:'<svg viewBox="0 0 200 80" fill="none"><rect x="88" y="34" width="24" height="16" rx="5" fill="#8fb7c4"/><line x1="86" y1="40" x2="40" y2="20" stroke="#8fb7c4" stroke-width="4"/><line x1="114" y1="40" x2="160" y2="20" stroke="#8fb7c4" stroke-width="4"/><line x1="86" y1="44" x2="40" y2="62" stroke="#8fb7c4" stroke-width="4"/><line x1="114" y1="44" x2="160" y2="62" stroke="#8fb7c4" stroke-width="4"/><ellipse cx="40" cy="20" rx="14" ry="3" stroke="#8fb7c4" stroke-width="2.5"/><ellipse cx="160" cy="20" rx="14" ry="3" stroke="#8fb7c4" stroke-width="2.5"/><ellipse cx="40" cy="62" rx="14" ry="3" stroke="#8fb7c4" stroke-width="2.5"/><ellipse cx="160" cy="62" rx="14" ry="3" stroke="#8fb7c4" stroke-width="2.5"/><circle cx="100" cy="42" r="4" fill="#12161a"/></svg>',
+};
+
+let cat="all";
+const grid=document.getElementById("grid"), q=document.getElementById("q"),
+      chips=document.getElementById("chips"), count=document.getElementById("count"),
+      empty=document.getElementById("empty");
+
+CATS.forEach(c=>{
+  const b=document.createElement("button");
+  b.className="chip"+(c.id==="all"?" on":"");
+  b.textContent=c.name;
+  b.onclick=()=>{cat=c.id; [...chips.children].forEach(x=>x.classList.remove("on")); b.classList.add("on"); render();};
+  chips.appendChild(b);
+});
+
+function render(){
+  const s=q.value.trim().toLowerCase();
+  const list=DATA.filter(d=>{
+    if(cat!=="all" && d.cat!==cat) return false;
+    if(!s) return true;
+    const hay=(d.name+" "+d.cls+" "+d.desc+" "+Object.values(d.specs).join(" ")).toLowerCase();
+    return hay.includes(s);
+  });
+  count.textContent="Аппаратов: "+list.length;
+  empty.style.display=list.length?"none":"block";
+  grid.innerHTML="";
+  list.forEach(d=>{
+    const card=document.createElement("div"); card.className="card";
+    const pic=document.createElement("div"); pic.className="pic";
+    if(d.img){const im=document.createElement("img"); im.src=d.img; im.alt=d.name; pic.appendChild(im);}
+    else pic.insertAdjacentHTML("beforeend", SIL[d.cat]||SIL.recon);
+    const bd=document.createElement("span"); bd.className="badge"; bd.textContent=d.cls; pic.appendChild(bd);
+    const body=document.createElement("div"); body.className="cbody";
+    const h=document.createElement("h2"); h.textContent=d.name; body.appendChild(h);
+    const spec=document.createElement("div");
+    Object.entries(d.specs).forEach(([k,v])=>{
+      const r=document.createElement("div"); r.className="row";
+      const kk=document.createElement("span"); kk.className="k"; kk.textContent=k;
+      const vv=document.createElement("span"); vv.className="v"; vv.textContent=v;
+      r.append(kk,vv); spec.appendChild(r);
+    });
+    body.appendChild(spec);
+    const more=document.createElement("div"); more.className="more";
+    const de=document.createElement("div"); de.className="desc"; de.textContent=d.desc; more.appendChild(de);
+    body.appendChild(more);
+    const hint=document.createElement("div"); hint.className="hint";
+    hint.innerHTML='<span class="t1">Нажмите — подробнее</span><span class="t2" style="display:none">Свернуть</span>';
+    body.appendChild(hint);
+    card.append(pic,body);
+    card.onclick=()=>{card.classList.toggle("open");
+      hint.querySelector(".t2").style.display=card.classList.contains("open")?"inline":"none";};
+    grid.appendChild(card);
+  });
+}
+q.addEventListener("input", render);
+render();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
